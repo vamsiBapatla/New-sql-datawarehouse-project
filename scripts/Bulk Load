@@ -1,0 +1,107 @@
+/*
+=============================================================
+  Stored Procedure: bronze.load_bronze
+=============================================================
+  Purpose:
+      Loads ERP source data into the Bronze layer using
+      the Full Load (TRUNCATE + INSERT) strategy.
+
+  Process:
+      1. Capture the load start time.
+      2. Truncate existing data from Bronze tables.
+      3. Bulk insert the latest data from CSV source files.
+      4. Capture the load end time.
+      5. Calculate and display the total load duration.
+
+  Source System: ERP
+  Target Layer: Bronze
+  Load Strategy: Full Load
+=============================================================
+*/
+
+CREATE OR ALTER PROCEDURE bronze.load_bronze AS
+BEGIN
+
+    -- Declare variables to capture the load execution time
+    DECLARE @start_time DATETIME, 
+            @End_time DATETIME;
+
+
+    -- =============================================
+    -- Load ERP Product Category Data
+    -- =============================================
+
+    -- Capture the start time of the Bronze load process
+    SET @start_time = GETDATE();
+
+    -- Remove existing records before loading the latest dataset
+    TRUNCATE TABLE bronze.erp_px_cat_g1v2;
+
+    -- Load the full dataset from the ERP source CSV file
+    BULK INSERT bronze.erp_px_cat_g1v2
+    FROM 'C:\Users\VamsikrishnaBapatla\Downloads\sql-data-warehouse-project-main\01_datasets\source_erp\PX_CAT_G1V2.csv'
+    WITH (
+        FIRSTROW = 2,          -- Skip the header row
+        FIELDTERMINATOR = ',', -- Separate fields using commas
+        TABLOCK                -- Apply a table-level lock during bulk loading
+    );
+
+
+    -- =============================================
+    -- Load ERP Customer Data
+    -- =============================================
+
+    -- Remove existing records before loading the latest dataset
+    TRUNCATE TABLE bronze.erp_cust_az12;
+
+    -- Load the full dataset from the ERP source CSV file
+    BULK INSERT bronze.erp_cust_az12
+    FROM 'C:\Users\VamsikrishnaBapatla\Downloads\sql-data-warehouse-project-main\01_datasets\source_erp\CUST_AZ12.csv'
+    WITH (
+        FIRSTROW = 2,
+        FIELDTERMINATOR = ',',
+        TABLOCK
+    );
+
+
+    -- =============================================
+    -- Load ERP Location Data
+    -- =============================================
+
+    -- Remove existing records before loading the latest dataset
+    TRUNCATE TABLE bronze.erp_loc_a101;
+
+    -- Load the full dataset from the ERP source CSV file
+    BULK INSERT bronze.erp_loc_a101
+    FROM 'C:\Users\VamsikrishnaBapatla\Downloads\sql-data-warehouse-project-main\01_datasets\source_erp\LOC_A101.csv'
+    WITH (
+        FIRSTROW = 2,
+        FIELDTERMINATOR = ',',
+        TABLOCK
+    );
+
+
+    -- =============================================
+    -- Load Execution Summary
+    -- =============================================
+
+    -- Capture the end time after all Bronze tables have been loaded
+    SET @End_time = GETDATE();
+
+    -- Calculate and display the total execution duration in seconds
+    PRINT '=============================================';
+    PRINT 'Bronze Layer Load Completed Successfully';
+    PRINT '>> Load Start Time: ' + CAST(@start_time AS NVARCHAR);
+    PRINT '>> Load End Time: ' + CAST(@End_time AS NVARCHAR);
+    PRINT '>> Load Duration: ' 
+        + CAST(DATEDIFF(SECOND, @start_time, @End_time) AS NVARCHAR) 
+        + ' Seconds';
+    PRINT '=============================================';
+
+END;
+GO
+
+
+-- Execute the Bronze Layer Load Stored Procedure
+EXEC bronze.load_bronze;
+GO
